@@ -5,6 +5,8 @@ Description=FreePBX LDAP Service
 PIDFile=/var/run/freepbx-ldap.pid
 User=asterisk
 Group=asterisk
+# MariaDB's socket is often mode 0660 and owned by the mysql group.
+SupplementaryGroups=mysql
 WorkingDirectory=/opt/freepbx-ldap
 ExecStart=/bin/bash -c '/opt/freepbx-ldap/freepbx-ldap'
 Restart=on-failure

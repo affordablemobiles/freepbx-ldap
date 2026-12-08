@@ -1,27 +1,52 @@
 package main
 
 import (
-	"fmt"
-	"strings"
 	"database/sql"
+	"fmt"
+	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
 var (
 	dbConn *sql.DB
 )
 
-func SQLConnect(sqlserver string, sqluser string, sqlpass string, sqldb string) (err error)  {
-	if strings.ContainsRune(sqlserver, ':') {
-		dbConn, err = sql.Open("mysql", sqluser+":"+sqlpass+"@tcp("+sqlserver+")/"+sqldb)
-	} else {
-		dbConn, err = sql.Open("mysql", sqluser+":"+sqlpass+"@tcp("+sqlserver+":3306)/"+sqldb)
+// SQLConfig is the MariaDB connection FreePBX should use.
+// Net is "unix" for a socket path in Addr, or "tcp" for host:port.
+type SQLConfig struct {
+	Net    string
+	Addr   string
+	User   string
+	Passwd string
+	DBName string
+}
+
+func mysqlConfig(cfg SQLConfig) *mysql.Config {
+	c := mysql.NewConfig()
+	c.User = cfg.User
+	c.Passwd = cfg.Passwd
+	c.Net = cfg.Net
+	c.Addr = cfg.Addr
+	c.DBName = cfg.DBName
+	c.Timeout = 5 * time.Second
+	c.Params = map[string]string{
+		"charset": "utf8mb4",
 	}
-	if err == nil {
-		err = dbConn.Ping()
+	return c
+}
+
+func SQLConnect(cfg SQLConfig) error {
+	db, err := sql.Open("mysql", mysqlConfig(cfg).FormatDSN())
+	if err != nil {
+		return err
 	}
-	return
+	if err = db.Ping(); err != nil {
+		db.Close()
+		return err
+	}
+	dbConn = db
+	return nil
 }
 
 type PhonebookEntry struct {

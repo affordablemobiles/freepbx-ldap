@@ -2,7 +2,7 @@
 A simple LDAP server to serve a searchable address book of internal extensions from the FreePBX DB
 
 ## How it works
-It starts the LDAP service on port 10389 and responds to directory search requests by translating them into a SQL query against the "asterisk.users" table in MySQL.
+It starts the LDAP service on port 10389 and responds to directory search requests by translating them into a SQL query against the "asterisk.users" table in MariaDB.
 
 Since we aren't working with sensitive information or trying to implement authentication, but most phones require a bind request with a username & password before they'll search, it'll respond as success to any bind request without checking credentials.
 
@@ -13,6 +13,22 @@ Two fields are returned for each result, "displayName" and "telephoneNumber".
 MySQL to LDAP mapping is:
 * "name" in MySQL maps to "displayName" in LDAP
 * "extension" in MySQL maps to "telephoneNumber" in LDAP
+
+## Database connection
+Current FreePBX connects to MariaDB through a Unix socket. The database account is `freepbxuser`@`localhost`, and MariaDB treats `localhost` as the socket, so a TCP connection to `127.0.0.1:3306` is refused for that account.
+
+On startup the service reads `/etc/freepbx.conf` and uses `AMPDBUSER`, `AMPDBPASS`, and `AMPDBNAME`. When `AMPDBSOCK` is set, that socket is used. When `AMPDBHOST` is `localhost` (the FreePBX default) or unset, it uses the first socket that exists:
+
+* `/run/mysqld/mysqld.sock` (Debian / FreePBX 17)
+* `/var/run/mysqld/mysqld.sock`
+* `/var/lib/mysql/mysql.sock` (FreePBX distro on RHEL or CentOS)
+* `/tmp/mysql.sock`
+
+If none of those exist yet, it tries `/run/mysqld/mysqld.sock`. A host other than `localhost`, such as `127.0.0.1`, is still dialed over TCP.
+
+The systemd unit runs as `asterisk` and adds the `mysql` group so it can open a group-restricted socket. `asterisk` also needs to be able to read `/etc/freepbx.conf`.
+
+Environment variables override the file. Set `FREEPBX_SQLSOCKET` to force a socket path. Set `FREEPBX_SQLSERVER` (`host` or `host:port`) to force TCP instead. `FREEPBX_SQLUSER`, `FREEPBX_SQLPASS`, and `FREEPBX_SQLDB` override the account, and `FREEPBX_CONF` overrides the config path.
 
 ## Build & Usage
 To build, you will need the Go runtime and to build you just need to run:
